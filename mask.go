@@ -1,18 +1,26 @@
 package ecs
 
-import "fmt"
+import (
+	"fmt"
+	"math/bits"
+	"strings"
+)
 
-// Note: you can increase max component size by increasing maxComponentId and archetypeMask
-// TODO: I should have some kind of panic if you go over maximum component size
-const numMaskBlocks = 4
-const maxComponentId = (numMaskBlocks * 64) - 1 // 4 maskBlocks = 255 components
+// Note: you can increase max component size by increasing numMaskBlocks
+const numMaskBlocks = 5
+const maxComponentId = (numMaskBlocks * 64) - 1 // 5 maskBlocks = 319 components (id 0 is reserved as invalid)
 
 var blankArchMask archetypeMask
 
-// Supports maximum 256 unique component types
+// One bit per component id, so it supports maximum maxComponentId unique component types (id 0 is reserved as invalid)
 type archetypeMask [numMaskBlocks]uint64 // TODO: can/should I make this configurable?
 func (a archetypeMask) String() string {
-	return fmt.Sprintf("0x%x%x%x%x", a[0], a[1], a[2], a[3])
+	var sb strings.Builder
+	sb.WriteString("0x")
+	for _, block := range a {
+		fmt.Fprintf(&sb, "%x", block)
+	}
+	return sb.String()
 }
 
 func buildArchMask(comps ...Component) archetypeMask {
@@ -118,11 +126,18 @@ func (m archetypeMask) hasComponent(compId CompId) bool {
 
 // Generates and returns a list of every componentId that this archetype contains
 func (m archetypeMask) getComponentList() []CompId {
-	ret := make([]CompId, 0)
-	for compId := CompId(0); compId <= maxComponentId; compId++ {
-		if m.hasComponent(compId) {
-			ret = append(ret, compId)
+	return m.appendComponentIds(make([]CompId, 0))
+}
+
+// Appends every componentId set in the mask to slice, in ascending order
+// Note: This only visits the set bits, so it costs the number of components in the mask, not maxComponentId
+func (m archetypeMask) appendComponentIds(slice []CompId) []CompId {
+	for i, block := range m {
+		for block != 0 {
+			offset := bits.TrailingZeros64(block)
+			slice = append(slice, CompId(i*64+offset))
+			block &= block - 1 // Clear the lowest set bit
 		}
 	}
-	return ret
+	return slice
 }

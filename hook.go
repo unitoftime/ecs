@@ -53,14 +53,7 @@ func markNewComponents(slice []CompId, oldMask archetypeMask, comp ...Component)
 }
 
 func markComponentMask(slice []CompId, mask archetypeMask) []CompId {
-	// TODO: Optimization: Technically this only has to loop to the max registered compId, not the max possible. Also see optimization note in archEngine
-	for compId := CompId(0); compId <= maxComponentId; compId++ {
-		if mask.hasComponent(compId) {
-			slice = append(slice, compId)
-		}
-	}
-
-	return slice
+	return mask.appendComponentIds(slice)
 }
 
 func markComponentDiff(slice []CompId, newMask, oldMask archetypeMask) []CompId {
